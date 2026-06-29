@@ -1,0 +1,213 @@
+<!-- Travel Journal — main page -->
+<view class="page">
+
+  <!-- Header -->
+  <view class="header">
+    <text class="header-eyebrow">Travel Journal</text>
+    <text class="header-subtitle">许昌 / 洛阳 / 郑州 - 2026年7月，五日光影</text>
+
+    <!-- Search -->
+    <view class="search-wrap">
+      <input class="search-input"
+             placeholder="搜索地点、活动…"
+             value="{{searchQuery}}"
+             bindinput="onSearchInput"
+             confirm-type="search"/>
+      <text class="search-clear"
+            hidden="{{!searchQuery}}"
+            bindtap="onClearSearch">✕</text>
+      <text class="search-icon">🔍</text>
+    </view>
+    <text class="search-count" hidden="{{!searchQuery}}">
+      {{filteredCount}} result{{filteredCount === 1 ? '' : 's'}}
+    </text>
+
+    <!-- Reset button -->
+    <view class="btn-reset" bindtap="onReset">Reset</view>
+  </view>
+
+  <!-- Main layout: cards + map -->
+  <view class="main-layout">
+
+    <!-- Cards column -->
+    <view class="cards-col">
+      <view class="day-card {{item.dimmed ? 'dimmed' : ''}} {{item.highlight ? 'highlight' : ''}}"
+            wx:for="{{displayDays}}"
+            wx:key="index"
+            id="dayCard{{index}}"
+            data-index="{{index}}">
+
+        <!-- Card image -->
+        <image class="card-image"
+               src="{{item.image}}"
+               mode="aspectFill"
+               lazy-load="{{true}}"
+               binderror="onImageError"/>
+
+        <view class="card-body">
+          <!-- Day header -->
+          <view class="day-header">
+            <text class="day-label"
+                  data-index="{{index}}"
+                  data-field="date"
+                  bindlongpress="onLongPressField">
+              {{item.date}}
+              <text class="edit-hint">  edit</text>
+            </text>
+            <view class="day-actions">
+              <view class="btn-icon"
+                    data-index="{{index}}"
+                    bindtap="onLocateDay"
+                    title="Show on map">📍</view>
+              <view class="btn-icon danger"
+                    data-index="{{index}}"
+                    bindtap="onDeleteDay"
+                    title="Delete day">✕</view>
+            </view>
+          </view>
+
+          <!-- Time badge -->
+          <view class="time-row">
+            <view class="time-badge"
+                  data-index="{{index}}"
+                  data-field="time"
+                  bindlongpress="onLongPressFieldTime">
+              <text>{{item.timeIcon}}</text>
+              <text>{{item.time}}</text>
+              <text>{{item.timeDesc}}</text>
+            </view>
+          </view>
+
+          <!-- Activity list -->
+          <view class="activity-list">
+            <view class="activity-item {{act.hidden ? 'hidden' : ''}}"
+                  wx:for="{{item.activities}}"
+                  wx:for-item="act"
+                  wx:key="actIndex"
+                  wx:for-index="actIndex">
+              <text class="activity-time"
+                    data-index="{{index}}"
+                    data-act="{{actIndex}}"
+                    data-field="time"
+                    bindlongpress="onLongPressActField">{{act.time}}</text>
+              <text class="activity-desc"
+                    data-index="{{index}}"
+                    data-act="{{actIndex}}"
+                    data-field="desc"
+                    bindlongpress="onLongPressActField">{{act.desc}}</text>
+              <view class="btn-del-act"
+                    data-index="{{index}}"
+                    data-act="{{actIndex}}"
+                    bindtap="onDeleteActivity">✕</view>
+            </view>
+          </view>
+
+          <!-- Add activity button -->
+          <view class="btn-add-activity"
+                data-index="{{index}}"
+                bindtap="onAddActivity">
+            + Add activity
+          </view>
+
+          <!-- Accommodation row -->
+          <view class="accommodation-row">
+            <text class="accommodation"
+                  data-index="{{index}}"
+                  data-field="accommodation"
+                  bindlongpress="onLongPressField">🏨 {{item.accommodation}}</text>
+            <text class="btn-food"
+                  data-index="{{index}}"
+                  bindtap="onSearchFood">
+              🍜 Nearby food
+            </text>
+          </view>
+        </view>
+      </view>
+
+      <!-- Add day button -->
+      <view class="add-day-wrap">
+        <view class="btn-add-day" bindtap="onAddDay">+ Add a day</view>
+      </view>
+    </view>
+
+    <!-- Map column -->
+    <view class="map-col">
+      <!-- Map toolbar -->
+      <view class="map-toolbar">
+        <view class="tool-btn {{activeDayFilter === 'all' ? 'active' : ''}}"
+              data-day="all"
+              bindtap="onFilterDay">All</view>
+        <view class="tool-btn {{activeDayFilter === index ? 'active' : ''}}"
+              wx:for="{{days}}"
+              wx:key="index"
+              data-day="{{index}}"
+              bindtap="onFilterDay">{{item.date}}</view>
+      </view>
+
+      <!-- Map -->
+      <view class="map-container">
+        <map id="myMap"
+             latitude="{{mapLat}}"
+             longitude="{{mapLng}}"
+             scale="{{mapScale}}"
+             markers="{{mapMarkers}}"
+             include-points="{{includePoints}}"
+             bindmarkertap="onMarkerTap"
+             bindcallouttap="onCalloutTap"
+             show-location="{{false}}"
+             style="width:100%;height:100%;"/>
+      </view>
+
+      <!-- Food button -->
+      <view class="map-food-link"
+            hidden="{{!mapFoodCity}}"
+            bindtap="onMapFoodTap">
+        🍜 Food near {{mapFoodCity}}
+      </view>
+    </view>
+
+  </view>
+
+  <!-- Toast -->
+  <view class="toast {{toastVisible ? 'show' : ''}}">{{toastMsg}}</view>
+
+  <!-- Edit Modal -->
+  <view class="modal-mask" hidden="{{!editModal.visible}}" bindtap="onEditModalCancel">
+    <view class="modal-box" catchtap="noop">
+      <text class="modal-title">Edit {{editModal.field}}</text>
+      <input class="modal-input"
+             value="{{editModal.value}}"
+             bindinput="onEditInput"
+             focus="{{editModal.visible}}"
+             confirm-type="done"
+             bindconfirm="onEditConfirm"/>
+      <view class="modal-btns">
+        <view class="modal-btn cancel" bindtap="onEditModalCancel">Cancel</view>
+        <view class="modal-btn save" bindtap="onEditConfirm">Save</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- Activity Edit Modal -->
+  <view class="modal-mask" hidden="{{!actEditModal.visible}}" bindtap="onActEditCancel">
+    <view class="modal-box" catchtap="noop">
+      <text class="modal-title">Edit Activity</text>
+      <view class="modal-field-label">Time</view>
+      <input class="modal-input"
+             value="{{actEditModal.time}}"
+             bindinput="onActTimeInput"
+             focus="{{actEditModal.visible}}"
+             placeholder="e.g. 10:00"/>
+      <view class="modal-field-label">Description</view>
+      <input class="modal-input"
+             value="{{actEditModal.desc}}"
+             bindinput="onActDescInput"
+             placeholder="e.g. Visit museum"/>
+      <view class="modal-btns">
+        <view class="modal-btn cancel" bindtap="onActEditCancel">Cancel</view>
+        <view class="modal-btn save" bindtap="onActEditConfirm">Save</view>
+      </view>
+    </view>
+  </view>
+
+</view>

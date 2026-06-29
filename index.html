@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Travel Journal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+/* ===== Reset ===== */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+/* ===== Design Tokens ===== */
+:root {
+  --ink: #1e1b18;
+  --ink-light: #6b6560;
+  --ink-muted: #9c948e;
+  --surface: #fafaf8;
+  --surface-warm: #f5f2ed;
+  --card: #ffffff;
+  --accent: #c46b4a;
+  --accent-soft: #f2ddd3;
+  --accent-green: #6b8b6f;
+  --accent-green-soft: #dde8db;
+  --border: #e8e4df;
+  --border-strong: #d4cec6;
+  --shadow-sm: 0 1px 3px rgba(30,27,24,.06);
+  --shadow-md: 0 4px 16px rgba(30,27,24,.08);
+  --shadow-lg: 0 12px 40px rgba(30,27,24,.10);
+  --radius: 16px;
+  --radius-sm: 10px;
+  --font-display: 'Outfit','Noto Sans SC',system-ui,sans-serif;
+  --font-body: 'Noto Sans SC','PingFang SC','Hiragino Sans GB',system-ui,sans-serif;
+  --transition: .3s cubic-bezier(.16,1,.3,1);
+}
+
+/* ===== Base ===== */
+html{scroll-behavior:smooth}
+body{
+  font-family:var(--font-body);
+  background:var(--surface);
+  color:var(--ink);
+  min-height:100vh;
+  line-height:1.7;
+  -webkit-font-smoothing:antialiased;
+}
+
+/* ===== Custom Scrollbar ===== */
+::-webkit-scrollbar{width:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border-strong);border-radius:10px}
+
+/* ===== Header ===== */
+.header{
+  text-align:center;
+  padding:48px 20px 40px;
+}
+.header-eyebrow{
+  font-family:var(--font-display);
+  font-size:11px;
+  font-weight:500;
+  letter-spacing:.16em;
+  text-transform:uppercase;
+  color:var(--accent);
+  margin-bottom:12px;
+}
+.header-title{
+  font-family:var(--font-display);
+  font-size:clamp(32px,6vw,48px);
+  font-weight:600;
+  letter-spacing:-.02em;
+  line-height:1.15;
+  color:var(--ink);
+}
+.header-subtitle{
+  font-size:15px;
+  color:var(--ink-light);
+  margin-top:8px;
+  font-weight:300;
+}
+
+.btn-reset{
+  position:absolute;
+  right:20px;top:20px;
+  background:transparent;
+  color:var(--ink-light);
+  border:1px solid var(--border-strong);
+  border-radius:24px;
+  padding:7px 16px;
+  font-size:12px;
+  font-weight:500;
+  cursor:pointer;
+  font-family:var(--font-body);
+  transition:all var(--transition);
+  letter-spacing:.02em;
+}
+.btn-reset:hover{
+  background:var(--ink);
+  color:#fff;
+  border-color:var(--ink);
+}
+
+/* ===== Search ===== */
+.search-wrap{
+  display:flex;align-items:center;justify-content:center;
+  margin:24px auto 0;max-width:480px;position:relative;
+}
+.search-input{
+  width:100%;
+  padding:12px 48px 12px 20px;
+  border:1px solid var(--border-strong);
+  border-radius:28px;
+  font-size:14px;
+  font-family:var(--font-body);
+  background:var(--card);
+  color:var(--ink);
+  outline:none;
+  transition:all var(--transition);
+}
+.search-input:focus{
+  border-color:var(--accent);
+  box-shadow:0 0 0 4px var(--accent-soft);
+}
+.search-input::placeholder{color:var(--ink-muted)}
+.search-icon{position:absolute;right:16px;font-size:16px;pointer-events:none;color:var(--ink-muted)}
+.search-clear{
+  position:absolute;right:42px;
+  width:20px;height:20px;border-radius:50%;
+  border:none;background:var(--border);
+  color:var(--ink-muted);font-size:12px;cursor:pointer;
+  display:none;align-items:center;justify-content:center;
+}
+.search-count{
+  text-align:center;font-size:12px;color:var(--ink-muted);
+  margin:6px 0;display:none;
+}
+
+/* ===== Layout ===== */
+.main-layout{
+  max-width:1160px;margin:0 auto;padding:0 20px 120px;
+  display:flex;gap:24px;
+}
+.cards-col{flex:1 1 520px;min-width:0}
+.map-col{
+  flex:0 0 400px;
+  position:sticky;top:24px;align-self:flex-start;
+  height:calc(100vh - 56px);
+  display:flex;flex-direction:column;gap:10px;
+}
+.map-container{
+  flex:1;border-radius:var(--radius);
+  overflow:hidden;
+  box-shadow:var(--shadow-md);
+  border:1px solid var(--border);
+  min-height:360px;background:var(--surface-warm);
+}
+#map{width:100%;height:100%}
+
+.map-toolbar{
+  display:flex;gap:6px;flex-wrap:wrap;
+}
+.map-toolbar button{
+  font-size:11px;padding:5px 12px;border-radius:16px;
+  border:1px solid var(--border-strong);
+  background:var(--card);cursor:pointer;
+  font-family:var(--font-body);color:var(--ink-light);
+  transition:all var(--transition);font-weight:500;
+}
+.map-toolbar button:hover{background:var(--surface-warm)}
+.map-toolbar button.active{
+  background:var(--ink);color:#fff;border-color:var(--ink);
+}
+
+.map-food-link{
+  font-size:12px;padding:8px 16px;border-radius:20px;
+  border:1px solid var(--accent-green);
+  background:var(--accent-green-soft);
+  color:var(--accent-green);cursor:pointer;
+  font-family:var(--font-body);font-weight:500;
+  transition:all var(--transition);
+  text-decoration:none;text-align:center;
+}
+.map-food-link:hover{background:var(--accent-green);color:#fff}
+
+/* ===== Day Card ===== */
+.day-card{
+  background:var(--card);
+  border-radius:var(--radius);
+  margin-bottom:20px;
+  box-shadow:var(--shadow-sm);
+  border:1px solid var(--border);
+  overflow:hidden;
+  transition:transform var(--transition),box-shadow var(--transition),opacity .3s;
+  position:relative;
+}
+.day-card:hover{
+  transform:translateY(-2px);
+  box-shadow:var(--shadow-md);
+}
+
+/* Card image strip */
+.card-image{
+  width:100%;height:140px;
+  object-fit:cover;
+  display:block;
+  background:var(--surface-warm);
+}
+.card-body{padding:20px 22px 18px}
+
+.day-card.dimmed{opacity:.3;pointer-events:none}
+.day-card.highlight{
+  box-shadow:0 0 0 3px var(--accent-soft),var(--shadow-md);
+}
+
+/* Day header */
+.day-header{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:12px;flex-wrap:wrap;gap:8px;
+}
+.day-label{
+  font-family:var(--font-display);
+  font-size:19px;font-weight:600;
+  letter-spacing:-.01em;
+  cursor:pointer;padding:3px 6px;border-radius:6px;
+  transition:background .2s;
+  color:var(--ink);
+}
+.day-label:hover{background:var(--accent-soft)}
+.day-label .edit-hint{
+  font-size:10px;color:var(--ink-muted);font-weight:400;
+  margin-left:6px;opacity:0;transition:opacity .2s;
+}
+.day-label:hover .edit-hint{opacity:1}
+
+.day-actions{display:flex;gap:4px;align-items:center}
+.btn-icon{
+  width:30px;height:30px;border-radius:50%;
+  border:1px solid var(--border-strong);
+  background:var(--card);color:var(--ink-light);
+  font-size:15px;cursor:pointer;display:flex;
+  align-items:center;justify-content:center;
+  transition:all var(--transition);
+}
+.btn-icon:hover{background:var(--surface-warm);border-color:var(--ink-light)}
+.btn-icon.danger{color:#c46b4a}
+.btn-icon.danger:hover{background:#fdf0eb;border-color:#c46b4a}
+
+/* Time badge */
+.time-row{
+  display:flex;align-items:center;gap:10px;margin-bottom:14px;
+}
+.time-badge{
+  display:inline-flex;align-items:center;gap:6px;
+  background:var(--surface-warm);
+  border:1px solid var(--border);
+  border-radius:20px;padding:5px 14px;
+  font-size:14px;font-weight:500;
+  cursor:pointer;transition:all var(--transition);
+  color:var(--ink);
+}
+.time-badge:hover{background:var(--border)}
+
+/* Activity list */
+.activity-list{list-style:none;margin:0 0 14px}
+.activity-item{
+  display:flex;align-items:flex-start;gap:10px;
+  padding:7px 8px;border-radius:8px;
+  transition:background .2s;
+  border-left:2px solid transparent;
+}
+.activity-item:hover{
+  background:var(--surface-warm);
+  border-left-color:var(--accent);
+}
+.activity-time{
+  font-weight:600;font-size:13px;
+  color:var(--accent);white-space:nowrap;
+  min-width:72px;padding:2px 0;
+  cursor:pointer;border-radius:4px;
+  transition:background .2s;
+}
+.activity-time:hover{background:var(--accent-soft)}
+.activity-desc{
+  flex:1;font-size:14px;cursor:pointer;
+  padding:2px 4px;border-radius:4px;
+  transition:background .2s;
+  color:var(--ink);
+}
+.activity-desc:hover{background:var(--surface-warm)}
+.btn-del-act{
+  width:22px;height:22px;border-radius:50%;
+  border:none;background:transparent;
+  color:var(--ink-muted);font-size:16px;
+  cursor:pointer;flex-shrink:0;transition:all .15s;
+  display:flex;align-items:center;justify-content:center;
+}
+.btn-del-act:hover{background:#fdf0eb;color:#c46b4a}
+
+/* Accommodation row */
+.accommodation-row{
+  display:flex;align-items:center;gap:10px;
+  margin-top:12px;flex-wrap:wrap;
+}
+.accommodation{
+  display:inline-flex;align-items:center;gap:5px;
+  font-size:13px;color:var(--ink-light);
+  padding:4px 12px;border-radius:14px;
+  background:var(--surface-warm);
+  cursor:pointer;transition:all var(--transition);
+}
+.accommodation:hover{background:var(--border)}
+.btn-food{
+  font-size:12px;padding:5px 12px;border-radius:14px;
+  border:1px solid var(--border-strong);
+  background:var(--card);color:var(--ink-light);
+  cursor:pointer;font-family:var(--font-body);font-weight:500;
+  transition:all var(--transition);text-decoration:none;
+  display:inline-flex;align-items:center;gap:4px;
+}
+.btn-food:hover{
+  background:var(--accent-green-soft);
+  border-color:var(--accent-green);
+  color:var(--accent-green);
+}
+
+.btn-add-activity{
+  display:inline-flex;align-items:center;gap:4px;
+  background:transparent;
+  border:1px solid var(--border-strong);
+  border-radius:18px;padding:5px 14px;
+  font-size:12px;font-weight:500;color:var(--ink-light);
+  cursor:pointer;font-family:var(--font-body);
+  transition:all var(--transition);
+}
+.btn-add-activity:hover{
+  background:var(--ink);color:#fff;border-color:var(--ink);
+}
+
+/* ===== Inline edit ===== */
+.inline-input{
+  font-family:inherit;font-size:inherit;font-weight:inherit;color:inherit;
+  background:var(--card);
+  border:1px solid var(--accent);
+  border-radius:6px;padding:2px 8px;outline:none;
+  width:100%;min-width:120px;
+}
+.inline-input:focus{box-shadow:0 0 0 3px var(--accent-soft)}
+
+/* ===== Add Day Button ===== */
+.add-day-wrap{text-align:center;margin-top:8px;padding-bottom:80px}
+.btn-add-day{
+  background:var(--ink);color:#fff;
+  border:none;border-radius:24px;
+  padding:14px 36px;font-size:14px;font-weight:600;
+  cursor:pointer;font-family:var(--font-body);
+  transition:all var(--transition);
+  letter-spacing:.02em;
+}
+.btn-add-day:hover{
+  background:var(--accent);
+  transform:translateY(-2px);
+  box-shadow:var(--shadow-lg);
+}
+
+/* ===== Toast ===== */
+.toast{
+  position:fixed;bottom:32px;left:50%;
+  transform:translateX(-50%) translateY(16px);
+  background:var(--ink);color:#fff;
+  padding:10px 24px;border-radius:24px;
+  font-size:13px;font-weight:500;
+  opacity:0;transition:all .35s cubic-bezier(.16,1,.3,1);
+  pointer-events:none;z-index:999;
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ===== Scroll Reveal ===== */
+.reveal{
+  opacity:0;transform:translateY(24px);
+  transition:opacity .6s cubic-bezier(.16,1,.3,1),transform .6s cubic-bezier(.16,1,.3,1);
+}
+.reveal.visible{opacity:1;transform:translateY(0)}
+
+/* ===== Leaflet overrides ===== */
+.leaflet-popup-content{
+  font-family:var(--font-body);font-size:13px;color:var(--ink);
+}
+.leaflet-popup-content b{font-size:14px}
+
+/* ===== Responsive ===== */
+@media(max-width:860px){
+  .main-layout{flex-direction:column}
+  .map-col{flex:0 0 auto;position:static;height:380px;margin-bottom:16px}
+  .cards-col{flex:1 1 auto}
+  .day-card{border-radius:14px}
+  .card-body{padding:16px 14px 14px}
+  .card-image{height:110px}
+  .day-label{font-size:17px}
+  .btn-reset{position:static;display:block;margin:8px auto 0}
+  .header{padding:32px 16px 24px}
+}
+
+@media(prefers-reduced-motion:reduce){
+  .reveal{opacity:1;transform:none;transition:none}
+  .day-card:hover{transform:none}
+  .btn-add-day:hover{transform:none}
+}
+</style>
+</head>
+<body>
+
+<header class="header">
+  <p class="header-eyebrow">Travel Journal</p>
+  <h1 class="header-title"></h1>
+  <p class="header-subtitle">许昌 / 洛阳 / 郑州 - 2026年7月，五日光影</p>
+  <button class="btn-reset" id="btnReset">Reset</button>
+
+  <div class="search-wrap">
+    <input type="text" class="search-input" id="searchInput" placeholder="搜索地点、活动…">
+    <button class="search-clear" id="searchClear">&times;</button>
+    <span class="search-icon">&#x1F50D;</span>
+  </div>
+  <p class="search-count" id="searchCount"></p>
+</header>
+
+<div class="main-layout">
+  <div class="cards-col" id="cardsCol"></div>
+
+  <aside class="map-col" id="mapCol">
+    <div class="map-toolbar" id="mapToolbar">
+      <button class="active" data-day="all">All</button>
+    </div>
+    <div class="map-container"><div id="map"></div></div>
+    <a class="map-food-link" href="#" id="mapFoodBtn" target="_blank" rel="noopener">Find nearby food</a>
+  </aside>
+</div>
+
+<div class="add-day-wrap">
+  <button class="btn-add-day" id="btnAddDay">+ Add a day</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// ===================== DATA =====================
+const DEFAULT_DATA = [
+  { date:"7月4日（周五）",isArrival:true,timeLabel:"抵达",timeIcon:"&#x1F684;",time:"21:39",timeDesc:"抵达许昌站",city:"许昌",cityCoord:[34.0216,113.8225],markerCoord:[34.0216,113.8225],markerLabel:"许昌 · 胖东来天使城",image:"https://images.unsplash.com/photo-1529921879218-7ec3c6a7b358?w=800&h=300&fit=crop&crop=center",activities:[{time:"21:39",desc:"抵达许昌站，打车入住市区酒店（靠近胖东来天使城）"}],accommodation:"许昌" },
+  { date:"7月5日（周六）",isArrival:false,timeLabel:"起床",timeIcon:"&#x2600;&#xFE0F;",time:"10:00",timeDesc:"起床",city:"洛阳",cityCoord:[34.6197,112.4539],markerCoord:[34.5595,112.4688],markerLabel:"洛阳 · 龙门石窟",image:"https://images.unsplash.com/photo-1566374225604-7bc8b7dbb5c5?w=800&h=300&fit=crop&crop=center",activities:[{time:"10:30-12:00",desc:"逛胖东来天使城，解决早午餐"},{time:"12:00",desc:"打车去许昌东站"},{time:"14:10-15:01",desc:"高铁 G2203 许昌东 - 洛阳龙门"},{time:"15:30",desc:"入住龙门石窟附近酒店，休息"},{time:"17:00",desc:"出发去龙门石窟，等待亮灯看夜景"},{time:"晚上",desc:"龙门附近用餐"}],accommodation:"洛阳" },
+  { date:"7月6日（周日）",isArrival:false,timeLabel:"起床",timeIcon:"&#x2600;&#xFE0F;",time:"10:00",timeDesc:"起床",city:"洛阳",cityCoord:[34.6197,112.4539],markerCoord:[34.7387,112.6082],markerLabel:"洛阳 · 白马寺",image:"https://images.unsplash.com/photo-1547981609-4b6bfe67ca0b?w=800&h=300&fit=crop&crop=center",activities:[{time:"上午",desc:"白马寺"},{time:"中午",desc:"回市区吃洛阳水席"},{time:"14:30-16:30",desc:"酒店午休"},{time:"17:00",desc:"应天门 + 明堂天堂看夜景"},{time:"晚上",desc:"十字街夜市"}],accommodation:"洛阳" },
+  { date:"7月7日（周一）",isArrival:false,timeLabel:"起床",timeIcon:"&#x2600;&#xFE0F;",time:"9:30",timeDesc:"起床",city:"郑州",cityCoord:[34.7466,113.6253],markerCoord:[34.7745,113.7482],markerLabel:"郑州 · 郑东新区CBD",image:"https://images.unsplash.com/photo-1548919973-5cef591cdbc9?w=800&h=300&fit=crop&crop=center",activities:[{time:"上午",desc:"退房早餐"},{time:"11:45-12:22",desc:"高铁 G7944 洛阳龙门 - 郑州东"},{time:"12:30",desc:"入住郑东新区CBD酒店，午饭"},{time:"下午",desc:"休息"},{time:"傍晚",desc:"可选文创园 / 大观音寺 / 如意湖散步"},{time:"晚上",desc:"自由休息"}],accommodation:"郑州" },
+  { date:"7月8日（周二）",isArrival:false,timeLabel:"起床",timeIcon:"&#x2600;&#xFE0F;",time:"10:00",timeDesc:"起床",city:"郑州",cityCoord:[34.7466,113.6253],markerCoord:[34.7778,113.7456],markerLabel:"郑州 · 金融岛",image:"https://images.unsplash.com/photo-1517457373958-b7bdd4587205?w=800&h=300&fit=crop&crop=center",activities:[{time:"上午",desc:"金融岛拍照"},{time:"中午",desc:"午饭"},{time:"13:30",desc:"蝶湖森林公园"},{time:"15:00",desc:"打车去新郑机场"},{time:"晚上",desc:"22:00 航班返程"}],accommodation:"返程 &#x2708;&#xFE0F;" }
+];
+
+const EXTRA_MARKERS = [
+  {coord:[34.0216,113.8225],label:"胖东来天使城",day:0}, {coord:[34.5595,112.4688],label:"龙门石窟",day:1},
+  {coord:[34.7387,112.6082],label:"白马寺",day:2}, {coord:[34.6853,112.4623],label:"应天门",day:2},
+  {coord:[34.6814,112.4710],label:"十字街夜市",day:2}, {coord:[34.7745,113.7482],label:"郑东新区CBD",day:3},
+  {coord:[34.7712,113.7208],label:"大观音寺",day:3}, {coord:[34.7756,113.7489],label:"如意湖",day:3},
+  {coord:[34.7778,113.7456],label:"金融岛",day:4}, {coord:[34.7189,113.7402],label:"蝶湖森林公园",day:4},
+  {coord:[34.5197,113.8407],label:"新郑机场",day:4}, {coord:[34.0188,113.8697],label:"许昌东站",day:0},
+  {coord:[34.5514,112.4560],label:"洛阳龙门站",day:1}, {coord:[34.7604,113.7732],label:"郑州东站",day:3}
+];
+
+// ===================== STATE =====================
+let days=[],map=null,markersLayer=null,activeDayFilter='all';
+
+function loadData(){
+  const r=localStorage.getItem('travel_journal_v3');
+  if(r){try{days=JSON.parse(r)}catch(e){days=[]}}
+  if(!days||!days.length){days=JSON.parse(JSON.stringify(DEFAULT_DATA));saveData()}
+}
+function saveData(){localStorage.setItem('travel_journal_v3',JSON.stringify(days))}
+function resetData(){
+  if(confirm('Reset to default itinerary? Your edits will be lost.')){
+    days=JSON.parse(JSON.stringify(DEFAULT_DATA));saveData();renderAll();updateMapMarkers();
+    toast('Itinerary reset');
+  }
+}
+
+let _tt;
+function toast(m){
+  const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');
+  clearTimeout(_tt);_tt=setTimeout(()=>t.classList.remove('show'),2000);
+}
+
+// ===================== RENDER =====================
+function renderAll(){
+  document.getElementById('cardsCol').innerHTML=days.map((d,i)=>renderDayCard(d,i)).join('');
+  updateMapToolbar();
+  // Scroll reveal
+  requestAnimationFrame(()=>{
+    document.querySelectorAll('.reveal').forEach(el=>{
+      const obs=new IntersectionObserver(([entry])=>{if(entry.isIntersecting){entry.target.classList.add('visible');obs.unobserve(entry.target)}},{threshold:.15});
+      obs.observe(el);
+    });
+  });
+}
+
+function renderDayCard(day,di){
+  const acts=day.activities.map((a,ai)=>`
+    <li class="activity-item" data-day="${di}" data-act="${ai}">
+      <span class="activity-time" data-day="${di}" data-act="${ai}" data-field="time">${esc(a.time)}</span>
+      <span class="activity-desc" data-day="${di}" data-act="${ai}" data-field="desc">${esc(a.desc)}</span>
+      <button class="btn-del-act" data-day="${di}" data-act="${ai}" data-action="delAct" title="Delete">&times;</button>
+    </li>`).join('');
+
+  const foodUrl=`https://i.meituan.com/s/?keyword=${encodeURIComponent(day.city+'美食')}&area=${encodeURIComponent(day.city)}`;
+
+  return `
+    <article class="day-card reveal" data-day="${di}" id="dayCard${di}">
+      <img class="card-image" src="${day.image||''}" alt="${esc(day.city)}" loading="lazy" onerror="this.style.display='none'">
+      <div class="card-body">
+        <div class="day-header">
+          <span class="day-label" data-day="${di}" data-field="date">
+            ${esc(day.date)}
+            <span class="edit-hint">edit</span>
+          </span>
+          <div class="day-actions">
+            <button class="btn-icon" data-day="${di}" data-action="locateDay" title="Show on map">&#x1F4CD;</button>
+            <button class="btn-icon danger" data-day="${di}" data-action="delDay" title="Delete day">&times;</button>
+          </div>
+        </div>
+
+        <div class="time-row">
+          <span class="time-badge" data-day="${di}" data-field="time">
+            <span>${day.timeIcon}</span>
+            <span data-day="${di}" data-field="time">${esc(day.time)}</span>
+            <span data-day="${di}" data-field="timeDesc">${esc(day.timeDesc)}</span>
+          </span>
+        </div>
+
+        <ul class="activity-list">${acts}</ul>
+        <button class="btn-add-activity" data-day="${di}" data-action="addAct">+ Add activity</button>
+
+        <div class="accommodation-row">
+          <span class="accommodation" data-day="${di}" data-field="accommodation">
+            &#x1F3E8; ${esc(day.accommodation)}
+          </span>
+          <a class="btn-food" href="${foodUrl}" target="_blank" rel="noopener">Nearby food</a>
+        </div>
+      </div>
+    </article>`;
+}
+
+function esc(s){return s?String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'):''}
+
+// ===================== MAP =====================
+function initMap(){
+  map=L.map('map',{attributionControl:false}).setView([34.25,113.0],7);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{
+    attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a>',maxZoom:19
+  }).addTo(map);
+  markersLayer=L.layerGroup().addTo(map);
+  updateMapMarkers();
+}
+
+const DAY_COLORS=['#c46b4a','#6b8b6f','#c4843e','#5b7fa5','#8b6b9e'];
+
+function createIcon(color,label){
+  const s=label?28:18;
+  const h=label
+    ?`<div style="background:${color};color:#fff;border-radius:50%;width:${s}px;height:${s}px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.15);font-family:var(--font-display)">${label}</div>`
+    :`<div style="background:${color};border-radius:50%;width:${s}px;height:${s}px;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.12)"></div>`;
+  return L.divIcon({html:h,className:'',iconSize:[s,s],iconAnchor:[s/2,s/2],popupAnchor:[0,-s/2]});
+}
+
+function updateMapMarkers(dayIdx=null){
+  if(!markersLayer)return;markersLayer.clearLayers();
+
+  const filtered=dayIdx!=null?EXTRA_MARKERS.filter(m=>m.day===dayIdx):EXTRA_MARKERS;
+  filtered.forEach(m=>{
+    const c=DAY_COLORS[m.day%DAY_COLORS.length];
+    markersLayer.addLayer(L.marker(m.coord,{icon:createIcon(c)}).bindPopup(`<b>${esc(m.label)}</b><br><small>Day ${m.day+1}</small>`));
+  });
+
+  const range=dayIdx!=null?[dayIdx]:days.map((_,i)=>i);
+  range.forEach(i=>{
+    const d=days[i];if(!d.markerCoord)return;
+    const c=DAY_COLORS[i%DAY_COLORS.length];
+    markersLayer.addLayer(L.marker(d.markerCoord,{icon:createIcon(c,String(i+1))}).bindPopup(`<b>${esc(d.date)}</b><br>${esc(d.markerLabel)}<br>${esc(d.accommodation)}`));
+  });
+
+  const pts=[];markersLayer.eachLayer(l=>pts.push(l.getLatLng()));
+  if(pts.length){map.fitBounds(L.latLngBounds(pts),{padding:[30,30],maxZoom:12})}
+  updateFoodButton(dayIdx);
+}
+
+function updateFoodButton(dayIdx){
+  const b=document.getElementById('mapFoodBtn');
+  if(dayIdx!=null&&days[dayIdx]){b.href=`https://i.meituan.com/s/?keyword=${encodeURIComponent(days[dayIdx].city+'美食')}&area=${encodeURIComponent(days[dayIdx].city)}`;b.textContent=`Food near ${days[dayIdx].city}`;b.style.display=''}else{b.style.display='none'}
+}
+
+function focusDayOnMap(di){
+  const d=days[di];if(!d||!d.markerCoord)return;
+  updateMapMarkers(di);map.setView(d.markerCoord,13,{animate:true});
+  document.querySelectorAll('.day-card').forEach(c=>c.classList.remove('highlight'));
+  const card=document.getElementById('dayCard'+di);
+  if(card){card.classList.add('highlight');card.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>card.classList.remove('highlight'),1500)}
+}
+
+function showAllMarkers(){activeDayFilter='all';updateMapMarkers();updateMapToolbar();document.getElementById('mapFoodBtn').style.display='none';document.querySelectorAll('.day-card').forEach(c=>c.classList.remove('highlight'));map.fitBounds(getAllBounds(),{padding:[30,30]})}
+function getAllBounds(){const c=[];days.forEach(d=>{if(d.markerCoord)c.push(d.markerCoord)});EXTRA_MARKERS.forEach(m=>c.push(m.coord));return c.length?L.latLngBounds(c):L.latLngBounds([[30,110],[38,118]])}
+
+function updateMapToolbar(){
+  const tb=document.getElementById('mapToolbar');
+  tb.innerHTML='<button class="'+(activeDayFilter==='all'?'active':'')+'" data-day="all">All</button>'+days.map((d,i)=>`<button class="${activeDayFilter===i?'active':''}" data-day="${i}">${esc(d.date)}</button>`).join('');
+}
+
+// ===================== SEARCH =====================
+function doSearch(q){
+  q=q.trim().toLowerCase();let hits=0;
+  document.querySelectorAll('.day-card').forEach(card=>{
+    if(!q){card.classList.remove('dimmed');card.querySelectorAll('.activity-item').forEach(a=>a.style.display='');return}
+    const txt=card.textContent.toLowerCase();const match=txt.includes(q);
+    let ah=0;card.querySelectorAll('.activity-item').forEach(a=>{const at=a.textContent.toLowerCase();if(at.includes(q)){a.style.display='';ah++}else{a.style.display='none'}});
+    if(match||ah>0){card.classList.remove('dimmed');hits+=ah||1}else{card.classList.add('dimmed')}
+  });
+  document.getElementById('searchClear').style.display=q?'flex':'none';
+  document.getElementById('searchCount').style.display=q?'block':'none';
+  document.getElementById('searchCount').textContent=q?hits+' result'+(hits!==1?'s':''):'';
+}
+
+// ===================== EDITING =====================
+function makeEditable(el,di,field,ai){
+  if(el.querySelector('input'))return;
+  const orig=getFieldValue(di,field,ai);
+  const inp=document.createElement('input');inp.type='text';inp.className='inline-input';inp.value=orig||'';
+  el.innerHTML='';el.appendChild(inp);inp.focus();inp.select();
+  function commit(){
+    const v=inp.value.trim();
+    if(v&&v!==orig){setFieldValue(di,field,v,ai);saveData();renderAll();updateMapMarkers();toast('Saved')}
+    else{renderAll()}
+  }
+  inp.addEventListener('blur',commit,{once:true});
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter')inp.blur();if(e.key==='Escape'){inp.value=orig;inp.blur()}});
+}
+
+function getFieldValue(di,field,ai){
+  const d=days[di];if(!d)return'';
+  switch(field){
+    case'date':return d.date;
+    case'time':return ai!==undefined&&d.activities[ai]?d.activities[ai].time:d.time;
+    case'timeDesc':return d.timeDesc;
+    case'accommodation':return d.accommodation;
+    case'desc':return ai!==undefined&&d.activities[ai]?d.activities[ai].desc:'';
+    default:return'';
+  }
+}
+function setFieldValue(di,field,val,ai){
+  const d=days[di];if(!d)return;
+  switch(field){
+    case'date':d.date=val;break;
+    case'time':if(ai!==undefined&&d.activities[ai])d.activities[ai].time=val;else d.time=val;break;
+    case'timeDesc':d.timeDesc=val;break;
+    case'accommodation':d.accommodation=val;break;
+    case'desc':if(ai!==undefined&&d.activities[ai])d.activities[ai].desc=val;break;
+  }
+}
+
+// ===================== ACTIONS =====================
+function addActivity(di){days[di].activities.push({time:'Time',desc:'New activity'});saveData();renderAll();toast('Activity added')}
+function deleteActivity(di,ai){if(days[di].activities.length<=1){toast('Keep at least one activity');return}days[di].activities.splice(ai,1);saveData();renderAll();toast('Activity removed')}
+function addDay(){
+  days.push({date:'New date',isArrival:false,timeLabel:'Wake',timeIcon:'&#x2600;&#xFE0F;',time:'9:00',timeDesc:'Wake up',city:'City',cityCoord:[34.62,113.75],markerCoord:[34.62,113.75],markerLabel:'New city',image:'',activities:[{time:'Morning',desc:'New activity'}],accommodation:'Hotel'});
+  saveData();renderAll();updateMapMarkers();toast('Day added');
+  setTimeout(()=>{const l=document.querySelector('.day-card:last-child');if(l)l.scrollIntoView({behavior:'smooth',block:'center'})},100);
+}
+function deleteDay(di){if(days.length<=1){toast('Keep at least one day');return}if(confirm('Delete '+days[di].date+'?')){days.splice(di,1);saveData();renderAll();updateMapMarkers();toast('Day removed')}}
+
+// ===================== EVENT DELEGATION =====================
+document.addEventListener('dblclick',e=>{
+  const t=e.target.closest('[data-field]');if(!t)return;
+  const di=parseInt(t.dataset.day),field=t.dataset.field,ai=t.dataset.act!==undefined?parseInt(t.dataset.act):undefined;
+  if(isNaN(di))return;makeEditable(t,di,field,ai);
+});
+
+document.addEventListener('click',e=>{
+  const add=e.target.closest('[data-action="addAct"]');if(add){addActivity(parseInt(add.dataset.day));return}
+  const delA=e.target.closest('[data-action="delAct"]');if(delA){deleteActivity(parseInt(delA.dataset.day),parseInt(delA.dataset.act));return}
+  const delD=e.target.closest('[data-action="delDay"]');if(delD){deleteDay(parseInt(delD.dataset.day));return}
+  const loc=e.target.closest('[data-action="locateDay"]');if(loc){const di=parseInt(loc.dataset.day);if(!isNaN(di)){focusDayOnMap(di);activeDayFilter=di;updateMapToolbar()}return}
+  const mb=e.target.closest('#mapToolbar button');if(mb){const v=mb.dataset.day;if(v==='all')showAllMarkers();else{const di=parseInt(v);if(!isNaN(di)){focusDayOnMap(di);activeDayFilter=di;updateMapToolbar()}}document.querySelectorAll('#mapToolbar button').forEach(b=>b.classList.remove('active'));mb.classList.add('active');return}
+});
+
+document.getElementById('searchInput').addEventListener('input',e=>doSearch(e.target.value));
+document.getElementById('searchClear').addEventListener('click',()=>{const inp=document.getElementById('searchInput');inp.value='';doSearch('');inp.focus()});
+document.getElementById('btnAddDay').addEventListener('click',addDay);
+document.getElementById('btnReset').addEventListener('click',resetData);
+
+// ===================== INIT =====================
+loadData();renderAll();
+function ensureMap(){if(document.getElementById('map').clientHeight>0)initMap();else setTimeout(()=>{if(!map)initMap()},500)}
+ensureMap();
+</script>
+</body>
+</html>

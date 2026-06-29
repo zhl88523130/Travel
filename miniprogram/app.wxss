@@ -1,0 +1,29 @@
+/* ===== Design Tokens ===== */
+page {
+  --ink: #1e1b18;
+  --ink-light: #6b6560;
+  --ink-muted: #9c948e;
+  --surface: #fafaf8;
+  --surface-warm: #f5f2ed;
+  --card: #ffffff;
+  --accent: #c46b4a;
+  --accent-soft: #f2ddd3;
+  --accent-green: #6b8b6f;
+  --accent-green-soft: #dde8db;
+  --border: #e8e4df;
+  --border-strong: #d4cec6;
+  --shadow-sm: 0 2rpx 6rpx rgba(30, 27, 24, .06);
+  --shadow-md: 0 8rpx 32rpx rgba(30, 27, 24, .08);
+  --shadow-lg: 0 24rpx 80rpx rgba(30, 27, 24, .10);
+  --radius: 16rpx;
+  --radius-sm: 10rpx;
+  --font-display: -apple-system, "PingFang SC", "Helvetica Neue", sans-serif;
+  --font-body: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+
+  font-family: var(--font-body);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 28rpx;
+  line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+}
